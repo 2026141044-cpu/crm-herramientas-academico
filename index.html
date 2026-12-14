@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CRM académico - Seguimiento de clientes</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#1f2937;background:#f3f6fb}
+body{margin:0;padding:24px}.wrap{max-width:1100px;margin:auto}
+header{background:#17365d;color:white;padding:22px;border-radius:12px;margin-bottom:18px}
+h1{margin:0 0 6px} .muted{color:#64748b;font-size:14px}
+.panel{background:white;padding:18px;border-radius:12px;margin:14px 0;box-shadow:0 2px 9px #0001}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+label{font-size:13px;font-weight:bold;display:block}input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin-top:5px}
+button{border:0;border-radius:7px;padding:10px 14px;background:#1d5fa7;color:white;cursor:pointer;margin:4px 4px 4px 0}
+button.secondary{background:#475569}button.danger{background:#b42318}
+.actions{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.actions input{min-width:220px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top}th{background:#eef3f9}
+.pill{background:#e0ecff;padding:4px 8px;border-radius:99px;font-size:12px}
+@media(max-width:650px){body{padding:10px}.tablebox{overflow:auto}}
+</style></head>
+<body><div class="wrap">
+<header><h1>CRM académico</h1><div>Registro y seguimiento de oportunidades · Caso ficticio de negocio agrícola</div></header>
+<div class="panel"><h2>Registrar cliente u oportunidad</h2>
+<form id="crmForm">
+<div><label>Nombre / referencia *</label><input id="name" required placeholder="Cliente de prueba 001"></div>
+<div><label>Empresa</label><input id="company" placeholder="Negocio o institución"></div>
+<div><label>Correo (ficticio)</label><input id="email" type="email" placeholder="ejemplo@correo.test"></div>
+<div><label>Producto de interés *</label><input id="product" required placeholder="Papa seleccionada"></div>
+<div><label>Etapa</label><select id="stage"><option>Nuevo</option><option>Contactado</option><option>Propuesta enviada</option><option>Negociación</option><option>Ganado</option><option>Perdido</option></select></div>
+<div><label>Responsable</label><input id="owner" placeholder="Vendedor de prueba"></div>
+<div style="align-self:end"><button type="submit">Guardar registro</button><button type="reset" class="secondary">Limpiar</button></div>
+</form><p class="muted">Usa solamente datos ficticios. La información se guarda en este navegador.</p></div>
+<div class="panel"><div class="actions"><div><label>Buscar</label><input id="search" placeholder="Cliente, empresa o producto"></div><div><button id="export">Exportar CSV</button><button id="seed" class="secondary">Cargar ejemplo</button><button id="clear" class="danger">Borrar todos</button></div></div></div>
+<div class="panel"><h2>Oportunidades registradas</h2><div class="tablebox"><table><thead><tr><th>Cliente</th><th>Empresa</th><th>Producto</th><th>Etapa</th><th>Responsable</th><th>Acciones</th></tr></thead><tbody id="rows"></tbody></table></div><p id="count" class="muted"></p></div>
+</div>
+<script>
+const KEY='crm_academico_demo_v1';
+let records=JSON.parse(localStorage.getItem(KEY)||'[]');
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(records));render()}
+function render(){
+ const q=$('search').value.toLowerCase();
+ const filtered=records.filter(r=>[r.name,r.company,r.product,r.owner].join(' ').toLowerCase().includes(q));
+ $('rows').innerHTML='';
+ filtered.forEach(r=>{
+  const tr=document.createElement('tr');
+  const vals=[r.name,r.company||'—',r.product,r.stage,r.owner||'—'];
+  vals.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===3){const s=document.createElement('span');s.className='pill';s.textContent=v;td.textContent='';td.append(s)}tr.append(td)});
+  const td=document.createElement('td');
+  const sel=document.createElement('select');
+  ['Nuevo','Contactado','Propuesta enviada','Negociación','Ganado','Perdido'].forEach(v=>{let o=document.createElement('option');o.textContent=v;o.selected=v===r.stage;sel.append(o)});
+  sel.addEventListener('change',()=>{r.stage=sel.value;save()});
+  const del=document.createElement('button');del.textContent='Eliminar';del.className='danger';del.onclick=()=>{records=records.filter(x=>x.id!==r.id);save()};
+  td.append(sel,del);tr.append(td);$('rows').append(tr);
+ });
+ $('count').textContent=`Mostrando ${filtered.length} de ${records.length} registros.`;
+}
+$('crmForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ records.unshift({id:Date.now()+Math.random(),name:$('name').value.trim(),company:$('company').value.trim(),email:$('email').value.trim(),product:$('product').value.trim(),stage:$('stage').value,owner:$('owner').value.trim(),created:new Date().toISOString()});
+ save();e.target.reset();
+});
+$('search').addEventListener('input',render);
+$('clear').onclick=()=>{if(confirm('¿Borrar todos los registros de prueba?')){records=[];save()}};
+$('seed').onclick=()=>{records.push({id:Date.now(),name:'Cliente de prueba 001',company:'Comercial Tayacaja (ficticio)',email:'cliente001@correo.test',product:'Papa seleccionada',stage:'Contactado',owner:'Vendedor de prueba',created:new Date().toISOString()});save()};
+$('export').onclick=()=>{
+ const cols=['name','company','email','product','stage','owner','created'];
+ const esc=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+ const csv=[cols.join(','),...records.map(r=>cols.map(c=>esc(r[c])).join(','))].join('\\n');
+ const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='crm_registros_demo.csv';a.click();URL.revokeObjectURL(a.href);
+};
+render();
+</script></body></html>
